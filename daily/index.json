@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-01T03:20:31.220004",
+  "updated_at": "2026-12-01T07:27:17.507797",
   "latest_date": "2026-12-01",
   "count": 126,
   "dates": [
@@ -12,9 +12,9 @@
       "kosdaq_count": 1836,
       "total_kospi": 937,
       "total_kosdaq": 1836,
-      "limit_up": 12,
+      "limit_up": 15,
       "limit_down": 0,
-      "generated_at": "2026-12-01T03:20:30.976978",
+      "generated_at": "2026-12-01T07:27:17.149726",
       "new": true
     },
     {
