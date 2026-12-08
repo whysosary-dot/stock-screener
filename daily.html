@@ -296,6 +296,7 @@ button.date-nav-btn{cursor:pointer;font:inherit}
     <!-- 「1개월 추세」 탭은 2026-11-08 사용자 요청으로 화면에서 제거. 데이터(swing/latest.json)는 52주 신고가 탭이 같이 쓰므로 스캔은 유지 -->
     <!-- 「신고가」 탭은 2026-11-25 사용자 요청으로 화면에서 제거. swing/latest.json 스캔·코드는 보존(버튼만 복구하면 원복) -->
     <button class="tab-btn tab-earn" data-tab="earn" title="AWAKE 실시간 공시 채널의 잠정실적·정기보고서를 분기·연간으로 누적">📊 실적</button>
+    <button class="tab-btn tab-value" data-tab="lowpbr" title="PBR이 낮으면서 흑자 유지 또는 이익 성장 중인 종목 (실적 탭 데이터 + 당일 시세로 매일 자동 계산)">💎 저PBR 실적주</button>
     <button class="tab-btn tab-fav" data-tab="fav">즐겨찾기 <span class="fav-tab-badge" id="favTabBadge" style="display:none"></span></button>
   </div>
 
@@ -369,6 +370,11 @@ button.date-nav-btn{cursor:pointer;font:inherit}
   <div class="panel" id="panel-earn">
     <div id="earnHead"></div>
     <div id="earnBody"><div class="loading"><div class="spinner"></div><span>실적 데이터 로딩 중…</span></div></div>
+  </div>
+
+  <div class="panel" id="panel-lowpbr">
+    <div id="lpHead"></div>
+    <div id="lpBody"><div class="loading"><div class="spinner"></div><span>실적 데이터 로딩 중…</span></div></div>
   </div>
 
   <div class="panel" id="panel-fav">
@@ -987,6 +993,108 @@ document.addEventListener('input',function(e){
   ES.q=el.value; esSave(); clearTimeout(window._eqT); window._eqT=setTimeout(function(){ renderEarn(); var n=document.querySelector('#earnHead input[data-ek="q"]'); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } },250);
 });
 
+/* ───────── 💎 저PBR 실적주 (2026-12-09 추가) ─────────
+   실적 탭과 같은 earnings/earnings.json + 당일 스크리너 시세(PBR·시총)로 브라우저에서 계산. 매일 자동 갱신. */
+var LP=(function(){ var d={pbr:'0.5',mc:'500',rule:'or',g:'10',mkt:'',q:'',exFin:false,exHold:false,exOne:false,sort:'pbr',asc:true};
+  try{ var s=JSON.parse(localStorage.getItem('lp_state_v1')||'{}'); return Object.assign(d,s); }catch(e){ return d; } })();
+var LPX={};
+function lpSave(){ try{ localStorage.setItem('lp_state_v1', JSON.stringify(LP)); }catch(e){} }
+function loadLP(){
+  if(EARN){ renderLP(); return; }
+  fetch('earnings/earnings.json?cb='+Date.now()).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+   .then(function(d){ if(!EARN){ EARN=d; if(!ES.season||EARN.seasons.indexOf(ES.season)<0) ES.season=EARN.seasons[0]; if(!ES.period) ES.period=EARN.seasons[0]; if(!ES.year) ES.year=String(+EARN.seasons[0].slice(0,4)-(EARN.seasons[0].endsWith('4Q')?0:1)); } renderLP(); })
+   .catch(function(e){ document.getElementById('lpBody').innerHTML='<div class="loading"><span>실적 데이터를 불러오지 못했습니다 ('+e.message+')</span></div>'; });
+}
+var LP_FIN=/(금융|증권|보험|생명|화재|해상|은행|캐피탈|카드|투자|저축|리츠|스팩)/, LP_HOLD=/(홀딩스|지주|Holdings)/;
+function lpRows(){
+  var C=EARN.companies, mk={}, out=[], fresh=EARN.seasons[1]||EARN.seasons[0];
+  (RAW_DATA&&RAW_DATA.stocks||[]).forEach(function(s){ mk[s.ticker]=s; });
+  Object.keys(C).forEach(function(code){
+    var c=C[code], m=mk[code]; if(!m||!(m.pbr>0)||!m.market_cap) return;
+    var ps=Object.keys(c.q).sort(); if(!ps.length) return; var last=ps[ps.length-1]; if(last<fresh) return;
+    var Q=[]; for(var k=0;k<8;k++) Q.push(qv(c,qShift(last,k)));
+    for(var k2=0;k2<4;k2++){ var x=Q[k2]; if(!x||x.r==null||x.o==null||x.n==null) return; }
+    var tr=0,to=0,tn=0,k4=0; for(var j=0;j<4;j++){ tr+=Q[j].r; to+=Q[j].o; tn+=Q[j].n; if(Q[j].o>0) k4++; }
+    var po=0, pok=true; for(var j2=4;j2<8;j2++){ if(!Q[j2]||Q[j2].o==null){ pok=false; break; } po+=Q[j2].o; }
+    var g=pok?gro(to,po):null, mc=m.market_cap;
+    var r={code:code,name:c.n,mkt:m.market||'',mc:mc,pbr:m.pbr,tr:tr,to:to,tn:tn,k4:k4,g:g,last:last,
+      qo:Q[0].o, qg:gro(Q[0].o,Q[4]&&Q[4].o), topm:tr>0?to/tr*100:null,
+      tper:tn>0?mc/tn:null, oper:to>0?mc/(to*0.78):null, dv:m.div||null, r3:m.return_3m, src:Q[0].s, fs:Q[0].fs};
+    r.roe=r.tper?r.pbr/r.tper*100:null;
+    r.stay=(k4===4&&tn>0); var gv=gnum(g); r.grow=(to>0&&tn>0&&gv!=null&&gv>=(+LP.g||0));
+    r.one=(tn>0&&to>0&&tn>to*1.5)||(tn>0&&to<=0);
+    r.fin=LP_FIN.test(c.n); r.hold=LP_HOLD.test(c.n);
+    out.push(r); });
+  var q=(LP.q||'').trim();
+  out=out.filter(function(r){
+    if(LP.pbr!==''&&!(r.pbr<=+LP.pbr)) return false;
+    if(LP.mc!==''&&!(r.mc>=+LP.mc)) return false;
+    if(LP.mkt&&r.mkt!==LP.mkt) return false;
+    if(q&&r.name.indexOf(q)<0&&r.code.indexOf(q)<0) return false;
+    var ok= LP.rule==='stay'?r.stay : LP.rule==='grow'?r.grow : LP.rule==='and'?(r.stay&&r.grow) : (r.stay||r.grow);
+    if(!ok) return false;
+    if(LP.exFin&&r.fin) return false; if(LP.exHold&&r.hold) return false; if(LP.exOne&&r.one) return false;
+    return true; });
+  var k=LP.sort, as=LP.asc?1:-1;
+  out.sort(function(a,b){ var x=a[k], y=b[k]; if(k==='g'||k==='qg'){ x=gnum(x); y=gnum(y); }
+    if(x==null) return 1; if(y==null) return -1; if(typeof x==='string') return as*x.localeCompare(y); return as*(x-y); });
+  return out;
+}
+function renderLP(){
+  if(!EARN) return;
+  function ni(k,lab,unit,w,step){ return '<label>'+lab+' <input type="number" step="'+(step||'any')+'" data-lk="'+k+'" value="'+escHtml(String(LP[k]==null?'':LP[k]))+'" style="width:'+(w||60)+'px">'+(unit||'')+'</label>'; }
+  function cb(k,lab,t){ return '<label title="'+(t||'')+'"><input type="checkbox" data-lk="'+k+'"'+(LP[k]?' checked':'')+'> '+lab+'</label>'; }
+  document.getElementById('lpHead').innerHTML='<div class="enote"><b>💎 저PBR 실적주</b> — PBR이 낮은데 실적이 나쁘지 않은 종목. <b>흑자 유지</b> = 최근 4개 분기 영업이익 모두 흑자 + TTM 순이익 흑자 · <b>성장</b> = TTM 영업이익이 1년 전 TTM 대비 기준치 이상 증가(흑자전환 포함) + TTM 순이익 흑자.<br>'+
+    '실적: AWAKE 공시 채널 파싱(억원, 반올림 · 순이익 지배/연결 미구분 · <b>2차 자료</b>) · PBR·시총·배당: '+escHtml(CURRENT_DATE||'')+' 네이버 시세 · TTM PER = 시총 ÷ TTM 순이익 · <b>세후 영업익 PER = 시총 ÷ (TTM 영업이익 × 0.78)</b>(법인세·지방세 약 22% 가정) · ROE ≈ PBR ÷ TTM PER · 최신 분기가 '+escHtml(EARN.seasons[1]||'')+' 이전인 종목은 제외.<br>'+
+    '<span style="color:#be123c">⚠ 금융·보험·증권은 업종 특성상 PBR이 구조적으로 낮고 「매출·영업이익」 개념이 달라 비교 부적합 · 지주사는 지주 할인 반영 · <span class="tag2 cm">일회성?</span> = TTM 순이익이 영업이익의 1.5배 초과(자산 매각·평가이익 등 의심) — 공시 원문 확인 필요.</span></div>'+
+    '<div class="ebar">'+ni('pbr','PBR ≤','배',56,'0.05')+ni('mc','시총 ≥','억',72,'100')+
+    '<select data-lk="rule"><option value="or"'+(LP.rule==='or'?' selected':'')+'>흑자 유지 또는 성장</option><option value="stay"'+(LP.rule==='stay'?' selected':'')+'>흑자 유지 (4분기 연속)</option><option value="grow"'+(LP.rule==='grow'?' selected':'')+'>성장</option><option value="and"'+(LP.rule==='and'?' selected':'')+'>흑자 유지 그리고 성장</option></select>'+
+    ni('g','성장 기준 TTM 영업익 YoY ≥','%',50,'5')+
+    '<select data-lk="mkt"><option value="">전체 시장</option><option'+(LP.mkt==='KOSPI'?' selected':'')+'>KOSPI</option><option'+(LP.mkt==='KOSDAQ'?' selected':'')+'>KOSDAQ</option></select>'+
+    '<input type="text" data-lk="q" placeholder="종목명·코드" value="'+escHtml(LP.q||'')+'" style="width:110px"></div>'+
+    '<div class="ebar">'+cb('exFin','금융·보험·증권 제외','이름 기준(금융·증권·보험·생명·화재·해상·은행·캐피탈·카드·투자·저축·리츠·스팩)')+cb('exHold','지주사 제외','이름에 홀딩스·지주')+cb('exOne','일회성? 제외','TTM 순이익 > 영업이익×1.5')+
+    '<button class="sort-btn" id="lpReset">기본값</button></div>';
+  var rows=lpRows();
+  var cols=[['name','종목','l'],['mc','시총'],['pbr','PBR'],['tper','TTM PER'],['oper','세후 영업익 PER'],['roe','ROE'],['tr','TTM 매출'],['to','TTM 영업익'],['g','영업익 YoY(TTM)'],['topm','영업이익률'],['tn','TTM 순익'],['k4','흑자 분기'],['last','최신 분기','l'],['qo','분기 영업익'],['qg','분기 YoY'],['dv','배당'],['r3','3개월']];
+  var th='<tr>'+cols.map(function(c){ return '<th class="'+(c[2]||'')+(LP.sort===c[0]?' on':'')+'" data-ls="'+c[0]+'">'+c[1]+(LP.sort===c[0]?(LP.asc?' ▲':' ▼'):'')+'</th>'; }).join('')+'</tr>';
+  var shown=rows.slice(0,500);
+  var tb=shown.map(function(r){
+    var tds=cols.map(function(c){ var k=c[0], v=r[k];
+      if(k==='name') return '<td class="l"><b>'+escHtml(r.name)+'</b> <span style="color:var(--text-dim);font-size:11px">'+r.code+' '+(r.mkt==='KOSDAQ'?'Q':r.mkt==='KOSPI'?'P':'')+'</span><a class="nvl" href="https://m.stock.naver.com/domestic/stock/'+r.code+'/total" target="_blank" rel="noopener" title="네이버 증권">N</a>'+
+        (r.stay?'<span class="tag2 tp">유지</span>':'')+(r.grow?'<span class="tag2 tp">성장</span>':'')+(r.one?'<span class="tag2 cm">일회성?</span>':'')+(r.fin?'<span class="tag2 cm">금융</span>':'')+(r.hold?'<span class="tag2 cm">지주</span>':'')+(r.fs==='별도'?'<span class="tag2 cm">별도</span>':'')+'</td>';
+      if(k==='last') return '<td class="l">'+r.last+' <span class="src '+r.src+'">'+({P:'잠정',R:'정기',H:'추이'})[r.src]+'</span></td>';
+      if(k==='g'||k==='qg'||k==='r3') return '<td class="'+eCls(v)+'">'+ePct(v)+'</td>';
+      if(k==='pbr') return '<td><b>'+v.toFixed(2)+'</b></td>';
+      if(k==='tper'||k==='oper') return '<td>'+(v==null?'-':v.toFixed(1))+'</td>';
+      if(k==='roe'||k==='topm') return '<td class="'+(v<0?'d':'')+'">'+(v==null?'-':v.toFixed(1)+'%')+'</td>';
+      if(k==='dv') return '<td>'+(v==null?'-':v.toFixed(2)+'%')+'</td>';
+      if(k==='k4') return '<td>'+v+'/4</td>';
+      if(k==='mc') return '<td>'+eokStr(v)+'</td>';
+      return '<td class="'+(v<0?'d':'')+'">'+eFmt(v)+'</td>'; }).join('');
+    var row='<tr class="er" data-lc="'+r.code+'">'+tds+'</tr>';
+    if(LPX[r.code]) row+='<tr class="ex"><td colspan="'+cols.length+'" style="text-align:left;padding:8px 0"><div class="exin">'+earnHist(r.code)+'</div></td></tr>';
+    return row; }).join('');
+  var _ow=document.querySelector('#lpBody .etw'), _sl=_ow?_ow.scrollLeft:0, _st=_ow?_ow.scrollTop:0, _sy=window.scrollY;
+  document.getElementById('lpBody').innerHTML='<div style="font-size:12px;color:var(--text-dim);margin:4px 0 6px">'+rows.length+'개 종목'+(rows.length>500?' (상위 500개 표시)':'')+' · 행을 누르면 최근 8개 분기 추이 · 열 제목을 누르면 정렬</div>'+
+    '<div class="etw"><table class="et"><thead>'+th+'</thead><tbody>'+(tb||'<tr><td class="l" colspan="'+cols.length+'">조건에 맞는 종목이 없습니다.</td></tr>')+'</tbody></table></div>';
+  var _nw=document.querySelector('#lpBody .etw'); if(_nw){ _nw.scrollLeft=_sl; _nw.scrollTop=_st; } window.scrollTo(window.scrollX,_sy);
+}
+document.addEventListener('click',function(e){
+  var th=e.target.closest('#lpBody th[data-ls]');
+  if(th){ var k=th.dataset.ls; if(LP.sort===k) LP.asc=!LP.asc; else { LP.sort=k; LP.asc=(['pbr','tper','oper','name','last'].indexOf(k)>=0); } lpSave(); renderLP(); return; }
+  var tr=e.target.closest('#lpBody tr.er');
+  if(tr && !e.target.closest('a')){ var c=tr.dataset.lc; LPX[c]=!LPX[c]; renderLP(); return; }
+  if(e.target.id==='lpReset'){ Object.assign(LP,{pbr:'0.5',mc:'500',rule:'or',g:'10',mkt:'',q:'',exFin:false,exHold:false,exOne:false,sort:'pbr',asc:true}); lpSave(); renderLP(); }
+});
+document.addEventListener('change',function(e){
+  var el=e.target.closest('#lpHead [data-lk]'); if(!el) return;
+  var k=el.dataset.lk; LP[k]= el.type==='checkbox'? el.checked : el.value; lpSave(); renderLP();
+});
+document.addEventListener('input',function(e){
+  var el=e.target.closest('#lpHead input[data-lk="q"]'); if(!el) return;
+  LP.q=el.value; lpSave(); clearTimeout(window._lqT); window._lqT=setTimeout(function(){ renderLP(); var n=document.querySelector('#lpHead input[data-lk="q"]'); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } },250);
+});
+
 /* ───────── 탭 ───────── */
 function setupTabs(){
   document.querySelectorAll('.tab-btn').forEach(function(btn){
@@ -1000,6 +1108,7 @@ function setupTabs(){
       if(CURRENT_TAB==='swing') loadSwing();
       if(CURRENT_TAB==='high52') loadHigh();
       if(CURRENT_TAB==='earn') loadEarn();
+      if(CURRENT_TAB==='lowpbr') loadLP();
     });
   });
 }
@@ -1093,6 +1202,7 @@ function renderAll(){
   renderStockCards();
   updateFavBadge();
   if(CURRENT_TAB==='earn' && EARN) renderEarn();
+  if(CURRENT_TAB==='lowpbr' && EARN) renderLP();
 }
 
 function renderTopbar(){
