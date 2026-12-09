@@ -855,11 +855,15 @@ function earnRows(){
   }
   if(ES.mode==='season'){
     var latest={};
-    EARN.events.forEach(function(e){ if(seasonOf(e.d)!==ES.season) return; if(!latest[e.c]||latest[e.c].d<e.d) latest[e.c]=e; });
-    Object.keys(latest).forEach(function(code){ var e=latest[code];
-      var r=base(code, e.p, {ed:e.d, d:e.d, et:e.t, rp:e.rp});
+    /* first = 그 분기 실적이 시장에 처음 나온 공시(보통 잠정), cons = 컨센서스가 붙어 있던 공시. 서프라이즈 보드는 첫 공시 시각 기준으로 본다 */
+    var first={}, cons={};
+    EARN.events.forEach(function(e){ if(seasonOf(e.d)!==ES.season) return; if(!latest[e.c]||latest[e.c].d<e.d) latest[e.c]=e;
+      var k=e.c+'|'+e.p; if(!first[k]||first[k].d>e.d) first[k]=e; if(e.c_op!=null&&(!cons[k]||cons[k].d>e.d)) cons[k]=e; });
+    Object.keys(latest).forEach(function(code){ var e=latest[code], f0=first[code+'|'+e.p]||e, ce=e.c_op!=null?e:(ES.surp?cons[code+'|'+e.p]:null);
+      var r=base(code, e.p, {ed:(ES.surp?f0.d:e.d), d:(ES.surp?f0.d:e.d), et:e.t, rp:e.rp});
       if(!r) return;
-      if(e.c_op!=null&&r.op!=null){ r.cop=e.c_op; r.sur=e.c_op!==0?(r.op/e.c_op-1)*100*(e.c_op<0?-1:1):null; }
+      if(ES.surp && f0!==e) r.fd=1;
+      if(ce&&r.op!=null){ var cv=ce.c_op; r.cop=cv; r.sur=cv!==0?(r.op/cv-1)*100*(cv<0?-1:1):null; }
       rows.push(r); });
   } else if(ES.mode==='quarter'){
     Object.keys(C).forEach(function(code){ var r=base(code, ES.period); if(r) rows.push(r); });
