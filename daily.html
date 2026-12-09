@@ -905,13 +905,12 @@ function earnRows(){
     if(ES.grow){ var up=function(v){ v=gnum(v); return v!=null&&v>0; }, y=up(r.rg)||up(r.og), qq=up(r.rq)||up(r.oq);
       if(ES.grow==='yoy'&&!y) return false; if(ES.grow==='qoq'&&!qq) return false; if(ES.grow==='yq'&&!(y||qq)) return false; }
     /* 🎯 서프라이즈 보드 (2026-12-09): 실적 시즌에 '잘 나온 회사'만 추리는 1차 필터.
-       흑자 + 영업익 YoY ≥ 기준(또는 흑자전환) + 영업익 QoQ 증가 + 매출 YoY 증가 + 시총 ≥ 기준 + 컨센서스가 있으면 하회 제외 */
+       흑자 + 영업익 YoY ≥ 기준(또는 흑자전환) + 영업익 QoQ 증가 + 매출 YoY 증가 + 시총 ≥ 기준. 컨센서스 하회로는 거르지 않는다(2026-12-09) */
     if(ES.surp){ var pos=function(v){ v=gnum(v); return v!=null&&v>0; };
       if(!(r.op>0)) return false;
       if(!(r.og==='흑전' || (gnum(r.og)!=null && gnum(r.og)>=+(ES.s_og||0)))) return false;
       if(!pos(r.oq) || !pos(r.rg)) return false;
-      if(!(r.mc>=+(ES.s_mc||0))) return false;
-      if(r.sur!=null && r.sur<0) return false; }
+      if(!(r.mc>=+(ES.s_mc||0))) return false; }
     return true; });
   if(ES.surp) surpReact(rows);
   var k=ES.sort, as=ES.asc?1:-1;
@@ -960,7 +959,7 @@ function renderEarn(){
     '<div class="ebar" style="padding:8px 10px;border:1px solid '+(ES.surp?'#f59e0b':'var(--border)')+';border-radius:10px;background:'+(ES.surp?'rgba(245,158,11,.08)':'transparent')+'">'+
     '<button class="sort-btn'+(ES.surp?' active':'')+'" data-surp="1" title="실적이 잘 나온 회사만 추리는 1차 필터. 다시 누르면 해제">🎯 서프라이즈 보드</button>'+
     ni('s_mc','시총 ≥','억',72)+ni('s_og','영업익 YoY ≥','%',56)+
-    '<span style="font-size:11px;color:var(--text-dim)">흑자 · 영업익 YoY 기준 이상(흑자전환 포함) · 영업익 QoQ 증가 · 매출 YoY 증가 · 컨센서스가 있으면 하회 제외 — 읽은 종목은 ✓ 체크 후 「읽은 것 숨김」으로 줄여 가세요</span></div>'+
+    '<span style="font-size:11px;color:var(--text-dim)">흑자 · 영업익 YoY 기준 이상(흑자전환 포함) · 영업익 QoQ 증가 · 매출 YoY 증가 (컨센서스 하회로는 거르지 않음) — 읽은 종목은 ✓ 체크 후 「읽은 것 숨김」으로 줄여 가세요</span></div>'+
     '<div class="ebar"><span style="font-size:12px;color:var(--text-dim)">📈 성장 프리셋:</span>'+
     '<button class="sort-btn'+(ES.grow==='yoy'?' active':'')+'" data-grow="yoy" title="해당 분기 매출 또는 영업이익이 전년 같은 분기보다 증가(흑자전환 포함)">YoY 매출 or 영업익 증가</button>'+
     '<button class="sort-btn'+(ES.grow==='qoq'?' active':'')+'" data-grow="qoq" title="해당 분기 매출 또는 영업이익이 직전 분기보다 증가(흑자전환 포함)">QoQ 매출 or 영업익 증가</button>'+
