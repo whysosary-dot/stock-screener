@@ -1,8 +1,22 @@
 {
-  "updated_at": "2026-12-24T19:21:09.683595",
-  "latest_date": "2026-12-24",
-  "count": 144,
+  "updated_at": "2026-12-25T15:09:57.710419",
+  "latest_date": "2026-12-25",
+  "count": 145,
   "dates": [
+    {
+      "date": "2026-12-25",
+      "label": "2026년 12월 25일 (금)",
+      "sub": "필터통과 2777개 · KOSPI 936개 + KOSDAQ 1841개 · 전체 수집 2,777개",
+      "total_filtered": 2777,
+      "kospi_count": 936,
+      "kosdaq_count": 1841,
+      "total_kospi": 936,
+      "total_kosdaq": 1841,
+      "limit_up": 3,
+      "limit_down": 0,
+      "generated_at": "2026-12-25T15:09:57.441133",
+      "new": true
+    },
     {
       "date": "2026-12-24",
       "label": "2026년 12월 24일 (목)",
@@ -15,7 +29,7 @@
       "limit_up": 3,
       "limit_down": 0,
       "generated_at": "2026-12-24T19:21:09.258533",
-      "new": true
+      "new": false
     },
     {
       "date": "2026-12-23",
